@@ -1,6 +1,6 @@
 # AI-Assisted Company Verification
 
-A Python prototype for the first stage of a Know Your Business (KYB) workflow. It converts a free-text customer request into structured company information using a **local LLM**, validates the extracted identifier with deterministic Python checks, looks up the official French registry, and optionally sends a summary to Telegram.
+A Python prototype for the first stage of a Know Your Business (KYB) workflow. It converts a free-text customer request into structured company information using a **local LLM**, validates the extracted identifier with deterministic Python checks, looks up the official French registry, evaluates the registry data with an editable **GoRules decision table**, and optionally sends a summary to Telegram.
 
 The goal is to reduce manual data entry without letting an LLM make compliance decisions.
 
@@ -21,10 +21,12 @@ flowchart TD
     D -->|Yes| E{"Human confirms registry lookup?"}
     E -->|No| S["Stop"]
     E -->|Yes| F["GET · French company registry"]
-    F --> G{"Exact SIREN and name match?"}
+    F --> G{"Exact SIREN match?"}
     G -->|No| R
-    G -->|Yes| H["Check activity status and management records"]
-    H --> I["Preliminary report"]
+    G -->|Yes| H["GoRules / ZEN · evaluate status and manager count"]
+    H --> M{"Legal name matches?"}
+    M -->|No| R
+    M -->|Yes| I["Preliminary report · initial check or manual review"]
     I --> J{"Human confirms Telegram delivery?"}
     J -->|Yes| K["POST · Telegram"]
     J -->|No| S
@@ -36,6 +38,7 @@ flowchart TD
 | Enforce the response structure | JSON Schema with two nullable string fields |
 | Reject uncertain identifiers | [`ai_verification.py`](ai_verification.py) · Python checks that exactly one distinct, standalone nine-digit candidate appears in the message and agrees with the model's output |
 | Verify registry data | [`main.py`](main.py) · exact SIREN match against the first registry search result, followed by a conservative name comparison in the AI workflow |
+| Apply screening rules | [`decision_engine.py`](decision_engine.py) · ZEN Engine evaluates the [JSON Decision Model](KYB-simulation.json) locally; editable with the GoRules visual editor |
 | Notify reviewer | Telegram report after human confirmation in the AI workflow |
 
 The extraction component treats customer text as untrusted data and returns `null` for missing, ambiguous or suspected instruction-manipulation cases. The guardrail is intentionally conservative: even a valid applicant SIREN alongside a parent-company SIREN may be routed to review.
@@ -77,15 +80,44 @@ The selected model is `qwen3:4b-instruct-2507-q4_K_M`, a 4-bit quantized 4B-para
 
 These two individual inference runs used different prompts and are illustrative, not a controlled performance comparison. They motivated a bounded output budget for extraction. The shipped extraction payload uses temperature `0.1`, a 4,096-token context, a 256-token generation cap, and streaming. It requires no cloud LLM API key.
 
+## Rule-based decisioning with GoRules
+
+The initial version used hard-coded Python conditions. The revised version separates registry access, extraction, and business rules. I built a three-node decision graph (Request → Decision Table → Response) using the [GoRules visual editor](https://editor.gorules.io/), exported the JSON Decision Model (JDM), and integrated it into Python with the open-source [ZEN Engine](https://github.com/gorules/zen).
+
+The decision table uses a **first-match** policy: specific rules are evaluated in order before a catch-all manual review rule. It receives the registry status and management-record count, not the LLM's opinion. The model file is version-controlled; the table can be changed and exported without rewriting the Python decision logic. Proposed changes should be reviewed and regression-tested before use. Engine evaluation errors return a manual-review result.
+
+This demonstrates decisioning concepts transferable to platforms such as Taktile; the implemented and tested engine is GoRules, not Taktile.
+
 ## Registry checks and observed end-to-end result
 
 The [French government company search API](https://recherche-entreprises.api.gouv.fr/docs/) provides registry data. After an exact identifier match, the preliminary screening rules are:
 
-| Registry data | Report outcome |
-| --- | --- |
-| Activity status is not `A` | Manual Review – Company not active |
-| Status is `A`, but management records are missing | Manual Review – Missing management data |
-| Status is `A` and management records exist | Initial Check Passed |
+| Rule | Status | Management records | Report outcome |
+| --- | --- | --- | --- |
+| 1 | `A` | > 0 | Initial Check Passed |
+| 2 | `A` | 0 | Manual Review - Missing management data |
+| 3 | `C` | Any | Manual Review - Company not active |
+| 4 | Any unmatched status | Any unmatched count | Manual Review |
+
+Unknown statuses now use the conservative fallback instead of being labeled inactive. The count is derived from the registry response, where absent or empty management data is treated as zero.
+
+### Decision regression tests
+
+| Scenario | Input (status, count) | Observed local test |
+| --- | --- | --- |
+| Active, records present | `A`, 17 | Pass |
+| Active, records missing | `A`, 0 | Pass |
+| Inactive | `C`, 9 | Pass |
+| Unknown status | `UNKNOWN`, 17 | Pass |
+| **Result** | | **4/4** |
+
+All four cases passed on the development laptop. This small, deterministic test suite exercises each rule, without any LLM or network requests. A standalone engine evaluation returned the expected result in 371.5 µs on that laptop (one observed run; not an end-to-end latency benchmark).
+
+```powershell
+.\.venv\Scripts\python.exe test_decision_engine.py
+```
+
+### Integrated workflow
 
 The following synthetic onboarding message was tested against a real public company record:
 
@@ -93,7 +125,7 @@ The following synthetic onboarding message was tested against a real public comp
 The applicant company is CARREFOUR, based in Massy, France. Our SIREN is 652014051.
 ```
 
-The local model returned the correct name and identifier, the Python guardrail accepted them, and the registry lookup produced the following report:
+The local model returned the correct name and identifier, the Python guardrail accepted them, and the registry lookup and GoRules decision evaluation produced the following report:
 
 ```text
 Company Verification Report
@@ -141,12 +173,17 @@ Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your local `.env` file if you
 
 Enter the CARREFOUR example above, or another company whose details you are authorized to check. The program asks for confirmation before contacting the registry and again before sending a Telegram message.
 
-To test extraction alone or run the evaluation suite:
+To test extraction alone or run the evaluation suites:
 
 ```powershell
 .\.venv\Scripts\python.exe extract_company.py
 .\.venv\Scripts\python.exe test_extraction.py
+.\.venv\Scripts\python.exe test_decision_engine.py
 ```
+
+### 4. Edit or inspect the decision table
+
+Open `KYB-simulation.json` in the GoRules visual editor. Change the table, run the simulator against the four documented inputs, export the updated JDM to the project folder, and repeat the Python regression tests. No changes to `main.py` are needed for updates that preserve the input and output contract.
 
 The original manual SIREN workflow is also available with `.\.venv\Scripts\python.exe main.py`. Unlike the AI workflow, it sends a Telegram report automatically after a matched lookup.
 
@@ -154,4 +191,4 @@ The original manual SIREN workflow is also available with `.\.venv\Scripts\pytho
 
 This is an educational prototype, not a production KYB system. A passing result means only that the preliminary registry checks passed; it does not prove legitimacy, identify beneficial owners, perform sanctions screening, or approve customers. The current text guardrail accepts standalone, unspaced nine-digit identifiers and routes multiple distinct candidates to review. It does not guarantee that the number belongs to the applicant, or that prompt injection has been prevented.
 
-Only LLM inference is local: registry queries and optional Telegram delivery use external services. Use synthetic customer messages and public registry data for demonstrations. Before production use, add held-out and adversarial evaluation, robust input/output and failure handling, audit logging, privacy controls, and a formal human review workflow.
+LLM inference and rules evaluation are local: registry queries and optional Telegram delivery use external services. Use synthetic customer messages and public registry data for demonstrations. Before production use, add held-out and adversarial evaluation, robust input/output and failure handling, audit logging, privacy controls, and a formal human review workflow.

@@ -1,6 +1,7 @@
 import os
 import requests
 from dotenv import load_dotenv
+from decision_engine import evaluate_company
 
 
 # Load environment variables
@@ -40,12 +41,7 @@ def verify_company(company_id):
     status = company["etat_administratif"]
     managers = len(company.get("dirigeants") or [])
 
-    if status != "A":
-        result = "Manual Review - Company not active"
-    elif managers == 0:
-        result = "Manual Review - Missing management data"
-    else:
-        result = "Initial Check Passed"
+    result = evaluate_company(status, managers)
 
     return {
         "name": company["nom_complet"],

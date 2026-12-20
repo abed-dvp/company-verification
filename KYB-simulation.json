@@ -1,0 +1,104 @@
+{
+  "contentType": "application/vnd.gorules.decision",
+  "nodes": [
+    {
+      "type": "inputNode",
+      "content": {
+        "schema": ""
+      },
+      "id": "5f1e2559-500d-47d8-9544-17670fadd2c6",
+      "name": "request",
+      "position": {
+        "x": -45,
+        "y": -130
+      }
+    },
+    {
+      "type": "decisionTableNode",
+      "content": {
+        "hitPolicy": "first",
+        "rules": [
+          {
+            "_id": "2cb3f669-b282-45ea-b785-dd5ca41fd610",
+            "051437db-0da5-45be-a066-2f222b5fedca": "\"A\"",
+            "3b1ee7bd-ef1e-4110-92ec-0003586151d2": "> 0",
+            "e23c441f-51d0-4cc0-9740-ae6daee5e0bc": "\"Initial Check Passed\""
+          },
+          {
+            "_id": "b4f29a9f-1be7-46b1-a69f-48f725f6c6e1",
+            "051437db-0da5-45be-a066-2f222b5fedca": "\"A\"",
+            "3b1ee7bd-ef1e-4110-92ec-0003586151d2": "0",
+            "e23c441f-51d0-4cc0-9740-ae6daee5e0bc": "\"Manual Review - Missing management data\""
+          },
+          {
+            "_id": "314fb4b9-7409-4568-963f-e5824014889a",
+            "051437db-0da5-45be-a066-2f222b5fedca": "\"C\"",
+            "3b1ee7bd-ef1e-4110-92ec-0003586151d2": "",
+            "e23c441f-51d0-4cc0-9740-ae6daee5e0bc": "\"Manual Review - Company not active\""
+          },
+          {
+            "_id": "f56420f2-98e0-46f9-997d-89a014773f03",
+            "051437db-0da5-45be-a066-2f222b5fedca": "",
+            "3b1ee7bd-ef1e-4110-92ec-0003586151d2": "",
+            "e23c441f-51d0-4cc0-9740-ae6daee5e0bc": "\"Manual Review\""
+          }
+        ],
+        "inputs": [
+          {
+            "id": "051437db-0da5-45be-a066-2f222b5fedca",
+            "name": "Input",
+            "field": "status"
+          },
+          {
+            "id": "3b1ee7bd-ef1e-4110-92ec-0003586151d2",
+            "name": "New field",
+            "field": "managers"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "e23c441f-51d0-4cc0-9740-ae6daee5e0bc",
+            "name": "Output",
+            "field": "decision"
+          }
+        ],
+        "passThrough": true,
+        "inputField": null,
+        "outputPath": null,
+        "executionMode": "single"
+      },
+      "id": "d1b83168-fbd6-45a4-a46d-825a417b684c",
+      "name": "decisionTable1",
+      "position": {
+        "x": 265,
+        "y": -115
+      }
+    },
+    {
+      "type": "outputNode",
+      "content": {
+        "schema": ""
+      },
+      "id": "6429f264-2d1c-4a80-9148-67e48736f002",
+      "name": "response",
+      "position": {
+        "x": 595,
+        "y": -130
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "80d26c18-693a-4309-8c0e-4a82724a2a24",
+      "sourceId": "5f1e2559-500d-47d8-9544-17670fadd2c6",
+      "type": "edge",
+      "targetId": "d1b83168-fbd6-45a4-a46d-825a417b684c"
+    },
+    {
+      "id": "8e3cdcb7-b6d0-41e6-9cf3-552135e50936",
+      "sourceId": "d1b83168-fbd6-45a4-a46d-825a417b684c",
+      "type": "edge",
+      "targetId": "6429f264-2d1c-4a80-9148-67e48736f002"
+    }
+  ]
+}
