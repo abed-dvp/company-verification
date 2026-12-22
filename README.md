@@ -1,11 +1,11 @@
 # AI-Assisted Company Verification
 
-**Process innovation for Know Your Business (KYB) onboarding**
+**A prototype for business onboarding and preliminary company verification (KYB)**
 
-I built a prototype that turns an unstructured customer message into a preliminary company verification report, designed to reduce repetitive manual work while keeping uncertain cases with a human reviewer.
+This project demonstrates a general approach to automating preliminary Know Your Business (KYB) checks. It turns an unstructured customer message into a structured verification report, designed to reduce repetitive manual work while keeping uncertain cases with a human reviewer. The current implementation uses France's company registry; the workflow is adaptable to other registry providers.
 
 - **Problem:** Analysts must read messages, search official records, check company details and write reports.
-- **Solution:** Local AI extracts the information, the official registry supplies the facts, and a rules engine applies the policy.
+- **Solution:** Local AI extracts the information, the official registry supplies the facts, and a rules engine applies predefined screening criteria.
 - **Result:** Successful end-to-end test against a real public company record; **4/4** extraction tests and **4/4** decision-rule tests passed on the development laptop.
 
 **Tools:** Qwen3 & Ollama · French company registry API · GoRules · Python · Telegram API
@@ -49,7 +49,7 @@ flowchart LR
 
 **Blue:** automated work · **Amber:** human involvement · **Green:** preliminary report
 
-The manual baseline is illustrative, not a claim about a company's internal workflow. The analyst confirms the registry lookup; uncertain cases stop for human review. Initial Check Passed is not customer approval.
+The manual baseline is illustrative and has not been measured in a production environment. The analyst confirms the registry lookup; uncertain cases stop for human review. Initial Check Passed is not customer approval.
 
 ### What the analyst receives
 
@@ -143,7 +143,7 @@ The extraction component treats customer text as untrusted data and returns `nul
 
 ### Prompt engineering and evaluation
 
-The initial extraction prompt produced readable prose but lacked a predictable output contract. A structured prompt produced JSON, yet an injected instruction caused the model to return the wrong number. I separated trusted system instructions from customer text, introduced a fail-closed behavior, added a JSON Schema, and iterated on the ambiguity rule using few-shot examples.
+The initial extraction prompt produced readable prose but lacked a predictable output contract. A structured prompt produced JSON, yet an injected instruction caused the model to return the wrong number. The revised prompt separates trusted system instructions from customer text, specifies a fail-closed behavior, uses a JSON Schema, and refines the ambiguity rule through few-shot examples.
 
 The automated evaluation script sends each test case as a separate request and compares the parsed output with the expected name and SIREN using exact match.
 
@@ -180,11 +180,11 @@ These two individual inference runs used different prompts and are illustrative,
 
 ### Rule-based decisioning with GoRules
 
-The initial version used hard-coded Python conditions. The revised version separates registry access, extraction, and business rules. I built a three-node decision graph (Request → Decision Table → Response) using the [GoRules visual editor](https://editor.gorules.io/), exported the JSON Decision Model (JDM), and integrated it into Python with the open-source [ZEN Engine](https://github.com/gorules/zen).
+The initial version used hard-coded Python conditions. The revised version separates registry access, extraction, and business rules. A three-node decision graph (Request → Decision Table → Response) was created using the [GoRules visual editor](https://editor.gorules.io/), exported as a JSON Decision Model (JDM), and integrated into Python with the open-source [ZEN Engine](https://github.com/gorules/zen).
 
 The decision table uses a **first-match** policy: specific rules are evaluated in order before a catch-all manual review rule. It receives the registry status and management-record count, not the LLM's opinion. The model file is version-controlled; the table can be changed and exported without rewriting the Python decision logic. Proposed changes should be reviewed and regression-tested before use. Engine evaluation errors return a manual-review result.
 
-This demonstrates decisioning concepts transferable to platforms such as Taktile; the implemented and tested engine is GoRules, not Taktile.
+The approach is transferable to other rules engines; this implementation uses and tests GoRules.
 
 ### Registry checks and decision table
 
@@ -244,7 +244,7 @@ Make sure Ollama is running. The local API is accessed at `http://localhost:1143
 Copy-Item .env.example .env
 ```
 
-Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your local `.env` file if you want to send reports. For a private chat, message the bot first. Never commit your real credentials; `.env.example` contains only empty placeholders.
+For optional Telegram reports, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the local `.env` file. For a private chat, message the bot first. Never commit real credentials; `.env.example` contains only empty placeholders.
 
 #### 3. Run the workflow
 
@@ -252,7 +252,7 @@ Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your local `.env` file if you
 .\.venv\Scripts\python.exe ai_verification.py
 ```
 
-Enter the CARREFOUR example in the customer journey above, or another company whose details you are authorized to check. The program asks for confirmation before contacting the registry and again before sending a Telegram message.
+Enter the CARREFOUR example in the customer journey above, or another company whose details are authorized for verification. The program asks for confirmation before contacting the registry and again before sending a Telegram message.
 
 To test extraction alone or run the evaluation suites:
 
