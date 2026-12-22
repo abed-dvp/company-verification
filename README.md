@@ -1,11 +1,13 @@
 # AI-Assisted Company Verification
 
-A proof of concept for improving routine Know Your Business (KYB) checks during business onboarding.
+A proof of concept for automating preliminary Know Your Business (KYB) checks during business onboarding.
 
-- **Problem:** Analysts repeatedly read customer messages, search official registers, compare records and document findings.
-- **Solution:** Automate routine checks using AI for data extraction, official records for verification, and predefined rules for preliminary decisions. Flag uncertain cases for human review.
-- **Expected business impact:** Less repetitive manual work, more consistent screening, and more analyst time for complex cases.
-- **Validated outcome:** Successfully matched a real public company record and generated the expected report. A separate conflicting-identifier test stopped for manual review.
+**Results at a glance:** **4** routine activities automated · **3/4 → 4/4** successful AI extraction scenarios after prompt refinement · **4/4** decision-rule scenarios passed (small development test set).
+
+- **Problem:** Compliance specialists manually read customer messages, search official registers, compare company information and document findings.
+- **Solution:** Automate data extraction, registry lookup, preliminary screening and report generation. Flag uncertain cases for human review.
+- **Expected business impact:** **5 → 2 minutes per eligible case**, a potential **60% reduction in handling time**, equivalent to **5 working hours saved per 100 eligible cases**. *Illustrative assumptions, not measured savings.* The approach is designed to improve consistency and free up specialist time for complex cases.
+- **Validated outcome:** Successfully matched a real company record (CARREFOUR) and generated the expected preliminary verification report. A separate conflicting-identifier test stopped for manual review.
 
 **Implementation:** Qwen3 & Ollama · French company registry API · GoRules · Python · Telegram API
 
@@ -48,9 +50,9 @@ flowchart LR
 
 **Blue:** automated work · **Amber:** human involvement · **Green:** preliminary report
 
-The manual baseline is illustrative and has not been measured in a production environment. The analyst confirms the registry lookup; uncertain cases stop for human review. Initial Check Passed is not customer approval.
+The manual baseline is illustrative and has not been measured in a production environment. The compliance specialist confirms the registry lookup; uncertain cases stop for human review. Initial Check Passed is not customer approval.
 
-### What the analyst receives
+### What the compliance specialist receives
 
 | Field | Observed result |
 | --- | --- |
@@ -66,20 +68,20 @@ The manual baseline is illustrative and has not been measured in a production en
 
 | Dimension | Manual process | AI-assisted process |
 | --- | --- | --- |
-| Analyst effort | Read, copy, search, check and record each case manually | Confirm lookup; review a generated report and investigate exceptions |
-| Consistency | Checks may vary between analysts | The same version-controlled rules are applied to each matched record |
-| Risk control | Analyst must recognize uncertainty during manual handling | Ambiguous data and identity mismatches are flagged for manual review |
-| Process changes | Update instructions and train analysts | Edit and test the centralized decision table, with appropriate review |
+| Compliance specialist effort | Read, copy, search, check and record each case manually | Confirm lookup; review a generated report and investigate exceptions |
+| Consistency | Checks may vary between compliance specialists | The same version-controlled rules are applied to each matched record |
+| Risk control | The compliance specialist must recognize uncertainty during manual handling | Ambiguous data and identity mismatches are flagged for manual review |
+| Process changes | Update instructions and train compliance specialists | Edit and test the centralized decision table, with appropriate review |
 | Scalability | More cases require additional repetitive work | Automate routine checks while retaining human oversight |
 
 **Illustrative time-saving scenario — not a measured result**
 
 | | Manual | AI-assisted |
 | --- | ---: | ---: |
-| Assumed analyst time per eligible case | 5 min | 2 min |
-| Assumed analyst time for 100 eligible cases | 500 min | 200 min |
+| Assumed handling time per eligible case | 5 min | 2 min |
+| Assumed handling time for 100 eligible cases | 500 min | 200 min |
 
-Under these assumptions, the workflow could save **5 analyst-hours per 100 eligible cases (60%)**. A real pilot would measure handling time, manual-review rates, extraction errors and incorrectly passed cases before making any operational efficiency claim. Exception-handling time is not included in this example.
+Under these assumptions, the workflow could save **5 working hours per 100 eligible cases (60%)**. A real pilot would measure handling time, manual-review rates, extraction errors and incorrectly passed cases before making any operational efficiency claim. Exception-handling time is not included in this example.
 
 The potential operational impact is distinct from the observed prototype tests.
 
