@@ -1,16 +1,102 @@
 # AI-Assisted Company Verification
 
-A Python prototype for the first stage of a Know Your Business (KYB) workflow. It converts a free-text customer request into structured company information using a **local LLM**, validates the extracted identifier with deterministic Python checks, looks up the official French registry, evaluates the registry data with an editable **GoRules decision table**, and optionally sends a summary to Telegram.
+**Process innovation for Know Your Business (KYB) onboarding**
 
-The goal is to reduce manual data entry without letting an LLM make compliance decisions.
+I built a prototype that turns an unstructured customer message into a preliminary company verification report, designed to reduce repetitive manual work while keeping uncertain cases with a human reviewer.
 
-## Problem
+- **Problem:** Analysts must read messages, search official records, check company details and write reports.
+- **Solution:** Local AI extracts the information, the official registry supplies the facts, and a rules engine applies the policy.
+- **Result:** Successful end-to-end test against a real public company record; **4/4** extraction tests and **4/4** decision-rule tests passed on the development laptop.
 
-Customer onboarding messages may contain several identifiers, missing information, or conflicting claims. A name-only search is also unsafe: a search for CARREFOUR returned records with different SIRENs, including `652014051` and `503932568`.
+**Tools:** Qwen3 & Ollama · French company registry API · GoRules · Python · Telegram API
 
-The solution first identifies the applicant's legal name and registration number (SIREN), then checks the result against the official registry. Uncertain cases stop for human review instead of proceeding automatically.
+## From customer message to preliminary decision
 
-## Workflow
+**Example customer message** (synthetic request using a real public company record):
+
+> The applicant company is CARREFOUR, based in Massy, France. Our SIREN is 652014051.
+
+The analyst needs to establish whether the name and registration number match, whether the company is listed as active, and whether management records exist.
+
+### Before vs. after
+
+```mermaid
+flowchart TB
+    subgraph BEFORE["BEFORE · Illustrative manual process"]
+        direction LR
+        M1["Read message"] --> M2["Open registry website"] --> M3["Search and match ID"] --> M4["Check status and managers"] --> M5["Write report"]
+    end
+    subgraph AFTER["AFTER · AI-assisted prototype"]
+        direction LR
+        A1["AI extracts name and ID"] --> A2["Validate input and confirm lookup"] --> A3["API retrieves official data"] --> A4["Match identity and apply rules"] --> A5["Preliminary report"]
+        A2 -->|Missing or ambiguous| X["Manual review"]
+        A4 -->|Mismatch or exception| X
+    end
+    classDef manual fill:#fff4df,stroke:#b7791f,color:#663c0c
+    classDef auto fill:#e7f3ff,stroke:#2563eb,color:#163d76
+    classDef human fill:#fff4df,stroke:#b7791f,color:#663c0c
+    classDef outcome fill:#e3f4e8,stroke:#27824b,color:#174b2d
+    class M1,M2,M3,M4,M5 manual
+    class A1,A3,A4 auto
+    class A2,X human
+    class A5 outcome
+```
+
+The manual baseline is illustrative, not a claim about a company's internal workflow. The analyst confirms the registry lookup; uncertain cases stop for human review. Initial Check Passed is not customer approval.
+
+### What the analyst receives
+
+| Field | Observed result |
+| --- | --- |
+| Company | CARREFOUR |
+| Registration ID (SIREN) | 652014051 |
+| Registry status | Active (`A`) |
+| Management records | 17 |
+| Preliminary outcome | **Initial Check Passed** |
+
+For this test, the local model extracted the correct details, the official French registry returned the matching company, and GoRules produced the expected decision. In a separate test, conflicting registration numbers were detected and the workflow stopped for manual review before contacting the registry. Reports can optionally be sent to a reviewer through Telegram after confirmation.
+
+## Expected business impact
+
+| Dimension | Manual process | AI-assisted process |
+| --- | --- | --- |
+| Analyst effort | Read, copy, search, check and record each case manually | Confirm lookup; review a generated report and investigate exceptions |
+| Consistency | Checks may vary between analysts | The same version-controlled rules are applied to each matched record |
+| Risk control | Analyst must recognize uncertainty during manual handling | Ambiguous data and identity mismatches are flagged for manual review |
+| Process changes | Update instructions and train analysts | Edit and test the centralized decision table, with appropriate review |
+| Scalability | More cases require additional repetitive work | Automate routine checks while retaining human oversight |
+
+**Illustrative time-saving scenario — not a measured result**
+
+| | Manual | AI-assisted |
+| --- | ---: | ---: |
+| Assumed analyst time per eligible case | 5 min | 2 min |
+| Assumed analyst time for 100 eligible cases | 500 min | 200 min |
+
+Under these assumptions, the workflow could save **5 analyst-hours per 100 eligible cases (60%)**. A real pilot would measure handling time, manual-review rates, extraction errors and incorrectly passed cases before making any operational efficiency claim. Exception-handling time is not included in this example.
+
+The observed test results above come from a small development set, not a production accuracy or risk-reduction benchmark.
+
+## Tools and their purpose
+
+| Tool | What it does for the process |
+| --- | --- |
+| Local AI (Qwen3 + Ollama) | Turns customer text into structured company details without a cloud LLM API |
+| [French company registry API](https://recherche-entreprises.api.gouv.fr/docs/) | Retrieves official registration data in place of manual website searches |
+| GoRules / ZEN | Applies editable, deterministic business rules |
+| Python | Connects the steps and handles uncertain inputs |
+| Telegram API | Optionally delivers the preliminary report to a reviewer |
+
+**Design principle:** use AI to interpret text, official sources to establish facts, deterministic rules to apply policy, and humans to oversee exceptions. The prototype is a preliminary KYB check, not a complete compliance or customer-approval system.
+
+---
+
+## Technical documentation
+
+<details>
+<summary><strong>Architecture, implementation and source files</strong></summary>
+
+### Detailed execution flow
 
 ```mermaid
 flowchart TD
@@ -43,7 +129,12 @@ flowchart TD
 
 The extraction component treats customer text as untrusted data and returns `null` for missing, ambiguous or suspected instruction-manipulation cases. The guardrail is intentionally conservative: even a valid applicant SIREN alongside a parent-company SIREN may be routed to review.
 
-## Prompt engineering and evaluation
+</details>
+
+<details>
+<summary><strong>Evaluation results, local model benchmark and decision rules</strong></summary>
+
+### Prompt engineering and evaluation
 
 The initial extraction prompt produced readable prose but lacked a predictable output contract. A structured prompt produced JSON, yet an injected instruction caused the model to return the wrong number. I separated trusted system instructions from customer text, introduced a fail-closed behavior, added a JSON Schema, and iterated on the ambiguity rule using few-shot examples.
 
@@ -65,7 +156,7 @@ These are observed results on a small synthetic **development** set used to refi
 
 The tests use only the local model; they do not contact the external registry or Telegram.
 
-## Local inference benchmark
+### Local inference benchmark
 
 The selected model is `qwen3:4b-instruct-2507-q4_K_M`, a 4-bit quantized 4B-parameter instruct model (approximately 2.5 GB on disk). It ran on an Intel Core i7-1165G7 laptop with 24 GB RAM and 2 GB reported graphics memory.
 
@@ -80,7 +171,7 @@ The selected model is `qwen3:4b-instruct-2507-q4_K_M`, a 4-bit quantized 4B-para
 
 These two individual inference runs used different prompts and are illustrative, not a controlled performance comparison. They motivated a bounded output budget for extraction. The shipped extraction payload uses temperature `0.1`, a 4,096-token context, a 256-token generation cap, and streaming. It requires no cloud LLM API key.
 
-## Rule-based decisioning with GoRules
+### Rule-based decisioning with GoRules
 
 The initial version used hard-coded Python conditions. The revised version separates registry access, extraction, and business rules. I built a three-node decision graph (Request → Decision Table → Response) using the [GoRules visual editor](https://editor.gorules.io/), exported the JSON Decision Model (JDM), and integrated it into Python with the open-source [ZEN Engine](https://github.com/gorules/zen).
 
@@ -88,7 +179,7 @@ The decision table uses a **first-match** policy: specific rules are evaluated i
 
 This demonstrates decisioning concepts transferable to platforms such as Taktile; the implemented and tested engine is GoRules, not Taktile.
 
-## Registry checks and observed end-to-end result
+### Registry checks and decision table
 
 The [French government company search API](https://recherche-entreprises.api.gouv.fr/docs/) provides registry data. After an exact identifier match, the preliminary screening rules are:
 
@@ -117,35 +208,18 @@ All four cases passed on the development laptop. This small, deterministic test 
 .\.venv\Scripts\python.exe test_decision_engine.py
 ```
 
-### Integrated workflow
+The earlier manual-input workflow also produced a manual-review report for PEUGEOT SA (SIREN `552100554`, inactive status `C`, nine management records). These are observed snapshots; live registry data can change. [Telegram sendMessage](https://core.telegram.org/bots/api#sendmessage) is used for optional delivery. The report includes the management-record count, not the individuals' names.
 
-The following synthetic onboarding message was tested against a real public company record:
+</details>
 
-```text
-The applicant company is CARREFOUR, based in Massy, France. Our SIREN is 652014051.
-```
+<details>
+<summary><strong>Installation and reproduction</strong></summary>
 
-The local model returned the correct name and identifier, the Python guardrail accepted them, and the registry lookup and GoRules decision evaluation produced the following report:
-
-```text
-Company Verification Report
-
-Company: CARREFOUR
-Registration ID: 652014051
-Status: A
-Management records: 17
-Result: Initial Check Passed
-```
-
-A conflicting-identifier test instead returned `Manual Review: Missing or ambiguous data` before any registry request. The earlier, manual-input version also produced a manual-review report for PEUGEOT SA (SIREN `552100554`, inactive status `C`, nine management records). These are snapshots of observed test runs; live registry data can change.
-
-[Telegram sendMessage](https://core.telegram.org/bots/api#sendmessage) is used for optional report delivery. The report includes the management-record count, not the individuals' names.
-
-## Run locally
+### Run locally
 
 Requirements: Python 3, Git, and [Ollama](https://ollama.com/download) running locally. The commands below use PowerShell on Windows.
 
-### 1. Install the project and model
+#### 1. Install the project and model
 
 ```powershell
 git clone https://github.com/abed-dvp/company-verification.git
@@ -157,7 +231,7 @@ ollama pull qwen3:4b-instruct-2507-q4_K_M
 
 Make sure Ollama is running. The local API is accessed at `http://localhost:11434`.
 
-### 2. Configure optional Telegram delivery
+#### 2. Configure optional Telegram delivery
 
 ```powershell
 Copy-Item .env.example .env
@@ -165,13 +239,13 @@ Copy-Item .env.example .env
 
 Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your local `.env` file if you want to send reports. For a private chat, message the bot first. Never commit your real credentials; `.env.example` contains only empty placeholders.
 
-### 3. Run the workflow
+#### 3. Run the workflow
 
 ```powershell
 .\.venv\Scripts\python.exe ai_verification.py
 ```
 
-Enter the CARREFOUR example above, or another company whose details you are authorized to check. The program asks for confirmation before contacting the registry and again before sending a Telegram message.
+Enter the CARREFOUR example in the customer journey above, or another company whose details you are authorized to check. The program asks for confirmation before contacting the registry and again before sending a Telegram message.
 
 To test extraction alone or run the evaluation suites:
 
@@ -181,14 +255,21 @@ To test extraction alone or run the evaluation suites:
 .\.venv\Scripts\python.exe test_decision_engine.py
 ```
 
-### 4. Edit or inspect the decision table
+#### 4. Edit or inspect the decision table
 
 Open `KYB-simulation.json` in the GoRules visual editor. Change the table, run the simulator against the four documented inputs, export the updated JDM to the project folder, and repeat the Python regression tests. No changes to `main.py` are needed for updates that preserve the input and output contract.
 
 The original manual SIREN workflow is also available with `.\.venv\Scripts\python.exe main.py`. Unlike the AI workflow, it sends a Telegram report automatically after a matched lookup.
 
-## Scope and next steps
+</details>
+
+<details>
+<summary><strong>Prototype limitations and production considerations</strong></summary>
+
+### Scope and next steps
 
 This is an educational prototype, not a production KYB system. A passing result means only that the preliminary registry checks passed; it does not prove legitimacy, identify beneficial owners, perform sanctions screening, or approve customers. The current text guardrail accepts standalone, unspaced nine-digit identifiers and routes multiple distinct candidates to review. It does not guarantee that the number belongs to the applicant, or that prompt injection has been prevented.
 
 LLM inference and rules evaluation are local: registry queries and optional Telegram delivery use external services. Use synthetic customer messages and public registry data for demonstrations. Before production use, add held-out and adversarial evaluation, robust input/output and failure handling, audit logging, privacy controls, and a formal human review workflow.
+
+</details>
