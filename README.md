@@ -20,27 +20,34 @@ The analyst needs to establish whether the name and registration number match, w
 
 ### Before vs. after
 
+**Before — manual process**
+
 ```mermaid
-flowchart TB
-    subgraph BEFORE["BEFORE · Illustrative manual process"]
-        direction LR
-        M1["Read message"] --> M2["Open registry website"] --> M3["Search and match ID"] --> M4["Check status and managers"] --> M5["Write report"]
-    end
-    subgraph AFTER["AFTER · AI-assisted prototype"]
-        direction LR
-        A1["AI extracts name and ID"] --> A2["Validate input and confirm lookup"] --> A3["API retrieves official data"] --> A4["Match identity and apply rules"] --> A5["Preliminary report"]
-        A2 -->|Missing or ambiguous| X["Manual review"]
-        A4 -->|Mismatch or exception| X
-    end
+flowchart LR
+    M1["Read message"] --> M2["Open registry"] --> M3["Search and match ID"] --> M4["Check status and managers"] --> M5["Write report"]
     classDef manual fill:#fff4df,stroke:#b7791f,color:#663c0c
+    class M1,M2,M3,M4,M5 manual
+```
+
+**After — AI-assisted process**
+
+```mermaid
+flowchart LR
+    A1["AI extracts name and ID"] --> A2["Validate and confirm lookup"]
+    A2 --> A3["API retrieves official data"]
+    A3 --> A4["Match identity and apply rules"]
+    A4 --> A5["Preliminary report"]
+    A2 -->|Uncertain input| X["Manual review"]
+    A4 -->|Mismatch or exception| X
     classDef auto fill:#e7f3ff,stroke:#2563eb,color:#163d76
     classDef human fill:#fff4df,stroke:#b7791f,color:#663c0c
     classDef outcome fill:#e3f4e8,stroke:#27824b,color:#174b2d
-    class M1,M2,M3,M4,M5 manual
     class A1,A3,A4 auto
     class A2,X human
     class A5 outcome
 ```
+
+**Blue:** automated work · **Amber:** human involvement · **Green:** preliminary report
 
 The manual baseline is illustrative, not a claim about a company's internal workflow. The analyst confirms the registry lookup; uncertain cases stop for human review. Initial Check Passed is not customer approval.
 
