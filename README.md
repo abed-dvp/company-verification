@@ -1,14 +1,15 @@
 # AI-Assisted Company Verification
 
-**A prototype for business onboarding and preliminary company verification (KYB)**
+**From customer text to a registry-backed preliminary verification report, with human oversight.**
 
-This project demonstrates a general approach to automating preliminary Know Your Business (KYB) checks. It turns an unstructured customer message into a structured verification report, designed to reduce repetitive manual work while keeping uncertain cases with a human reviewer. The current implementation uses France's company registry; the workflow is adaptable to other registry providers.
+A proof of concept for improving routine Know Your Business (KYB) checks during business onboarding.
 
-- **Problem:** Analysts must read messages, search official records, check company details and write reports.
-- **Solution:** Local AI extracts the information, the official registry supplies the facts, and a rules engine applies predefined screening criteria.
-- **Result:** Successful end-to-end test against a real public company record; **4/4** extraction tests and **4/4** decision-rule tests passed on the development laptop.
+- **Problem:** Analysts repeatedly read customer messages, search official registers, compare records and document findings.
+- **Solution:** Automate routine checks using AI for data extraction, official records for verification, and predefined rules for preliminary decisions. Flag uncertain cases for human review.
+- **Expected business impact:** Less repetitive manual work, more consistent screening, and more analyst time for complex cases.
+- **Validated outcome:** Successfully matched a real public company record and generated the expected report. A separate conflicting-identifier test stopped for manual review.
 
-**Tools:** Qwen3 & Ollama · French company registry API · GoRules · Python · Telegram API
+**Implementation:** Qwen3 & Ollama · French company registry API · GoRules · Python · Telegram API
 
 ## From customer message to preliminary decision
 
@@ -16,7 +17,7 @@ This project demonstrates a general approach to automating preliminary Know Your
 
 > The applicant company is CARREFOUR, based in Massy, France. Our SIREN is 652014051.
 
-The analyst needs to establish whether the name and registration number match, whether the company is listed as active, and whether management records exist.
+**Verification objective:** Do the company name and registration number match the official record? Is the company active? Are management records available?
 
 ### Before vs. after
 
@@ -61,7 +62,7 @@ The manual baseline is illustrative and has not been measured in a production en
 | Management records | 17 |
 | Preliminary outcome | **Initial Check Passed** |
 
-For this test, the local model extracted the correct details, the official French registry returned the matching company, and GoRules produced the expected decision. In a separate test, conflicting registration numbers were detected and the workflow stopped for manual review before contacting the registry. Reports can optionally be sent to a reviewer through Telegram after confirmation.
+**Development checks:** 4/4 extraction scenarios passed after prompt refinement, and 4/4 decision-rule scenarios passed. A conflicting-identifier test stopped before the registry lookup. These small tests demonstrate the prototype's behavior, not production-level accuracy. Reports can optionally be delivered to a reviewer via Telegram after confirmation.
 
 ## Expected business impact
 
@@ -82,7 +83,7 @@ For this test, the local model extracted the correct details, the official Frenc
 
 Under these assumptions, the workflow could save **5 analyst-hours per 100 eligible cases (60%)**. A real pilot would measure handling time, manual-review rates, extraction errors and incorrectly passed cases before making any operational efficiency claim. Exception-handling time is not included in this example.
 
-The observed test results above come from a small development set, not a production accuracy or risk-reduction benchmark.
+The potential operational impact is distinct from the observed prototype tests.
 
 ## Tools and their purpose
 
@@ -94,7 +95,7 @@ The observed test results above come from a small development set, not a product
 | Python | Connects the steps and handles uncertain inputs |
 | Telegram API | Optionally delivers the preliminary report to a reviewer |
 
-**Design principle:** use AI to interpret text, official sources to establish facts, deterministic rules to apply policy, and humans to oversee exceptions. The prototype is a preliminary KYB check, not a complete compliance or customer-approval system.
+**Design principle:** use AI to interpret text, official sources to establish facts, deterministic rules to apply screening criteria, and humans to oversee exceptions. The current implementation covers French SIREN registrations; the workflow can be adapted to other registry providers. It does not provide complete KYB or customer approval.
 
 ---
 
