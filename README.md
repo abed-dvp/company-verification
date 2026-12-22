@@ -1,7 +1,5 @@
 # AI-Assisted Company Verification
 
-**From customer text to a registry-backed preliminary verification report, with human oversight.**
-
 A proof of concept for improving routine Know Your Business (KYB) checks during business onboarding.
 
 - **Problem:** Analysts repeatedly read customer messages, search official registers, compare records and document findings.
